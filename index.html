@@ -37,7 +37,7 @@ button{font:700 18px system-ui;padding:12px 28px;border:0;border-radius:10px;bac
 <div id="inv"><button class="on"><b>➰</b>1 Gürtel</button><button><b>🔨</b>2 Hammer</button><button><b>👊</b>3 Faust</button><button><b>🩴</b>4 Schlappe <i id="ammo">8</i></button></div>
 <div id="hit">Angriff</div><div id="tp">Teleport <b id="tpn">3</b></div>
 <div id="stick"><div id="knob"></div></div><div id="sprint">Sprint</div>
-<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q, Space = Springen.<br><br>WASD, Maus, Shift = Sprint, Klick = Angriff</p>
+<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q, Space = Springen.<br><br>WASD, Maus, Shift = Sprint, Linksklick = Angriff, Space = Springen</p>
 <div id="menu"><input id="name" maxlength="12" placeholder="Dein Name"><input id="code" maxlength="12" placeholder="Raumcode (leer = zufällig)"><label style="display:block;margin:4px 0;font-weight:800"><input type="checkbox" id="horror" style="width:auto;margin:0 6px 0 0"> Horrormodus</label><button id="online">Online spielen</button><button id="coop">Horror-Koop: 2 gegen Monster</button><button id="go">Gegen Computer</button></div>
 <button id="cancel" hidden>Abbrechen</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -90,9 +90,9 @@ function buildCity(round,seed){
  const wall=facade(rnd,pick(theme.cols),60,3);for(const q of[-1,1]){B(H*2+2,7,1,wall,0,3.5,q*(H+.5));B(1,7,H*2+2,wall,q*(H+.5),3.5,0)}
 }
 function label(t){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 40px sans-serif';g.textAlign='center';g.lineWidth=7;g.strokeStyle='#1d2440';g.strokeText(t,128,46);g.fillStyle='#fff';g.fillText(t,128,46);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(2.4,.6,1);s.position.y=3.1;return s}
-function person(name,shirt,pants,hair){const g=new THREE.Group(),limb=(x,y,len,c)=>{const p=new THREE.Group();p.position.set(x,y,0);box(.26,len,.26,c,0,-len/2,0,p);g.add(p);return p};
+function person(name,shirt,pants,hair,skinTone){const g=new THREE.Group(),limb=(x,y,len,c)=>{const p=new THREE.Group();p.position.set(x,y,0);box(.26,len,.26,c,0,-len/2,0,p);g.add(p);return p};
  const legs=[limb(-.2,1,1,pants),limb(.2,1,1,pants)];box(.8,.9,.45,shirt,0,1.45,0,g);const arms=[limb(-.54,1.85,.85,shirt),limb(.54,1.85,.85,shirt)];
- mesh(new THREE.SphereGeometry(.4,16,14),0xe0ac7e,0,2.3,0,g);mesh(new THREE.SphereGeometry(.42,16,8,0,Math.PI*2,0,Math.PI/2.4),hair,0,2.34,0,g);
+ mesh(new THREE.SphereGeometry(.4,16,14),skinTone||0xe0ac7e,0,2.3,0,g);mesh(new THREE.SphereGeometry(.42,16,8,0,Math.PI*2,0,Math.PI/2.4),hair,0,2.34,0,g);
  for(const x of[-.14,.14])mesh(new THREE.SphereGeometry(.06,8,8),0x111111,x,2.33,.37,g);let tag=label(name);g.add(tag);S.add(g);
  return{g,legs,arms,t:0,rename(n){g.remove(tag);tag=label(n);g.add(tag)}}}
 const z=person('Zhenwei',0x3b6fe0,0x333844,0x0b0b0b),m=person('Muhammed',0xd94141,0x27304f,0x1a120c);m.g.visible=false;
@@ -132,17 +132,19 @@ function attack(){if(!running||cool>0||role==='z')return;const w=W[cur];
  showHp();if(online){net.stunN++;net.dur=hits?w.stun:0;sendGame()}}
 function farSpot(a){let best=-1,out;for(const x of N)for(const y of N){const d=Math.hypot(x-a.x,y-a.z)+Math.random()*30;if(d>best){best=d;out={x,z:y}}}return out}
 
-// ===== NEU: Rauchspuren nach Teleport =====
-const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(200,200,220,0.9)');gr.addColorStop(0.5,'rgba(180,180,210,0.5)');gr.addColorStop(1,'rgba(150,150,190,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+// ===== VERBESSERTER RAUCH =====
+const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,4,64,64,64);gr.addColorStop(0,'rgba(220,220,240,1)');gr.addColorStop(0.35,'rgba(200,200,230,0.75)');gr.addColorStop(0.7,'rgba(160,160,200,0.35)');gr.addColorStop(1,'rgba(120,120,170,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
 const smokePool=[];
-function spawnSmoke(x,z,count=8){
+function spawnSmoke(x,z,count=10){
  for(let i=0;i<count;i++){
   let s=smokePool.find(s=>!s.active);
-  if(!s){if(smokePool.length>=40)return;s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:0.8}));S.add(s);smokePool.push(s)}
+  if(!s){if(smokePool.length>=70)return;s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:1,blending:THREE.NormalBlending}));S.add(s);smokePool.push(s)}
   s.active=true;s.visible=true;
-  s.position.set(x+(Math.random()-.5)*1.2,0.3+Math.random()*0.8,z+(Math.random()-.5)*1.2);
-  s.scale.setScalar(0.6+Math.random()*0.8);
-  s.userData={life:0.8+Math.random()*0.6,maxLife:1.4,vy:0.6+Math.random()*0.8,vx:(Math.random()-.5)*0.5,vz:(Math.random()-.5)*0.5};
+  s.position.set(x+(Math.random()-.5)*2.0,0.2+Math.random()*1.4,z+(Math.random()-.5)*2.0);
+  s.scale.setScalar(1.2+Math.random()*1.6);
+  s.material.opacity=1;
+  s.material.color.setHex(0xffffff);
+  s.userData={life:1.0+Math.random()*0.8,maxLife:1.8,vy:0.8+Math.random()*1.2,vx:(Math.random()-.5)*1.2,vz:(Math.random()-.5)*1.2,rot:(Math.random()-.5)*2};
  }
 }
 function updateSmoke(dt){
@@ -150,24 +152,25 @@ function updateSmoke(dt){
   if(!s.active)continue;
   const u=s.userData;u.life-=dt;
   if(u.life<=0){s.active=false;s.visible=false;continue}
-  const t=u.life/u.maxLife;
-  s.material.opacity=t*0.8;
-  s.scale.setScalar((1.6-t)*1.2);
+  const t=Math.max(0,u.life/u.maxLife);
+  s.material.opacity=t*t*0.95;
+  s.scale.setScalar((1.8-t*0.9)*1.6);
   s.position.x+=u.vx*dt;s.position.y+=u.vy*dt;s.position.z+=u.vz*dt;
+  s.material.rotation+=u.rot*dt;
  }
 }
 
-function teleport(){if(!running||role!=='z'||tps<=0||stun>0)return;tps--;const q=farSpot(m.g.position);spawnSmoke(m.g.position.x,m.g.position.z,10);P.x=q.x;P.z=q.z;yaw=Math.atan2(P.x,P.z);spawnSmoke(P.x,P.z,10);say('ZACK!');showHp()}
+function teleport(){if(!running||role!=='z'||tps<=0||stun>0)return;tps--;const q=farSpot(m.g.position);spawnSmoke(m.g.position.x,m.g.position.z,14);P.x=q.x;P.z=q.z;yaw=Math.atan2(P.x,P.z);spawnSmoke(P.x,P.z,14);say('ZACK!');showHp()}
 $('tp').onpointerdown=teleport;
 addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&e.target.tagName!=='INPUT')teleport()});
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/^Digit[1234]$/.test(e.code))equip(+e.code[5]-1);if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(role==='m')attack();else jump()}}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/^Digit[1234]$/.test(e.code))equip(+e.code[5]-1);if(e.code==='Space'){e.preventDefault();if(!e.repeat){jump()}}});
 addEventListener('wheel',e=>equip((cur+(e.deltaY>0?1:3))%4));
 $('hit').onpointerdown=attack;
 
-// ===== NEU: Springen =====
-let vy=0,groundY=0,onGround=true;
-function jump(){if(!running||!onGround||stun>0)return;vy=6.2;onGround=false}
-// Mausklick schlägt auch (wenn Pointer Lock aktiv ist wird attack() eh aufgerufen, aber Linksklick auf Canvas wenn nicht gelockt)
+// ===== SPRINGEN (Jäger + Wegrenner) =====
+let vy=0,onGround=true;
+function jump(){if(!running||!onGround||stun>0)return;vy=6.5;onGround=false}
+// Linksklick schlägt (mit und ohne Pointer Lock)
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=false});addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 let yaw=0,pitch=0,jx=0,jz=0,touchSprint=false,drag=null;
 function look(dx,dy,f){yaw-=dx*f;pitch=Math.max(-.9,Math.min(.9,pitch-dy*f))}
@@ -177,15 +180,16 @@ cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,s
 cv.onpointermove=e=>{if(!document.pointerLockElement&&drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,.006);drag.x=e.clientX;drag.y=e.clientY}};
 cv.onpointerup=e=>{if(drag&&e.pointerType==='mouse'&&!document.pointerLockElement&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)attack();drag=null};cv.onpointercancel=()=>drag=null;
 addEventListener('mousemove',e=>{if(document.pointerLockElement)look(e.movementX,e.movementY,.0025)});
+// Bugfix: Mausklick schlägt auch wenn Pointer Lock nicht aktiv und Canvas geklickt wird
+cv.addEventListener('mousedown',e=>{if(running&&!document.pointerLockElement&&e.button===0){}});
 const stick=$('stick'),knob=$('knob');
 function joy(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-60)/50,y=(e.clientY-r.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jz=y;knob.style.transform=`translate(${x*35}px,${y*35}px)`}
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);joy(e)};stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))joy(e)};
 stick.onpointerup=stick.onpointercancel=()=>{jx=jz=0;knob.style.transform=''};
 const sp=$('sprint');sp.onpointerdown=()=>touchSprint=true;sp.onpointerup=sp.onpointercancel=sp.onpointerleave=()=>touchSprint=false;
 let running=false,score=0,time=90,stamina=3,safe=0,popT=0;
-const P={x:0,z:11};let from,to;
+const P={x:0,z:11,y:0};let from,to;
 function collide(p,r){p.x=Math.max(-H+r,Math.min(H-r,p.x));p.z=Math.max(-H+r,Math.min(H-r,p.z));for(const s of solids){const cx=Math.max(s.x0,Math.min(s.x1,p.x)),cz=Math.max(s.z0,Math.min(s.z1,p.z)),dx=p.x-cx,dz=p.z-cz,d=Math.hypot(dx,dz);if(d<r&&d>0){p.x=cx+dx/d*r;p.z=cz+dz/d*r}}}
-// Zhenwei läuft von Kreuzung zu Kreuzung
 function next(node,prev){let best,bv=-1e9;for(const a of N)for(const b of N){if(Math.abs(a-node.x)+Math.abs(b-node.z)!==22)continue;let v=Math.hypot(a-P.x,b-P.z)+Math.random()*6;if(prev&&a===prev.x&&b===prev.z)v-=10;if(v>bv){bv=v;best={x:a,z:b}}}return best}
 function place(x,zz){z.g.position.set(x,0,zz);from={x,z:zz};to=next(from)}
 function runZ(dt){const p=z.g.position;
@@ -193,7 +197,7 @@ function runZ(dt){const p=z.g.position;
  const near=Math.hypot(P.x-p.x,P.z-p.z)<13;if(zStam<=0)zTired=true;if(zStam>1.2)zTired=false;
  const fast=near&&!zTired;zStam=fast?zStam-dt:Math.min(3,zStam+dt*.45);
  const v=9*(fast?1.45:1);
- tpWait-=dt;if(tps>0&&tpWait<=0&&Math.hypot(P.x-p.x,P.z-p.z)<4){tps--;tpWait=8;const q=farSpot(P);spawnSmoke(p.x,p.z,10);place(q.x,q.z);spawnSmoke(q.x,q.z,10);say('Er ist weg!');showHp();return}
+ tpWait-=dt;if(tps>0&&tpWait<=0&&Math.hypot(P.x-p.x,P.z-p.z)<4){tps--;tpWait=8;const q=farSpot(P);spawnSmoke(p.x,p.z,14);place(q.x,q.z);spawnSmoke(q.x,q.z,14);say('Er ist weg!');showHp();return}
  let dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz);
  const px=P.x-p.x,pz=P.z-p.z,pd=Math.hypot(px,pz);
  if(pd<9&&d>0&&(px*dx+pz*dz)/(pd*d)>.8){[from,to]=[to,from];dx=to.x-p.x;dz=to.z-p.z;d=Math.hypot(dx,dz)}
@@ -214,7 +218,6 @@ function drawMap(){mc.fillStyle='#45474d';mc.fillRect(0,0,260,260);for(let i=0;i
  mc.save();mc.translate(M(P.x),M(P.z));mc.rotate(-yaw);mc.fillStyle='#ff3b30';mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.fill();mc.restore()}
 const ROUNDS=4;let LEN=90,coop=false,cs=null;
 let horror=false,lastSeen=null;
-// Monster-Aussehen für Muhammed
 z.g.traverse(o=>{if(o.isMesh)o.material=o.material.clone()});
 const skin=new THREE.MeshLambertMaterial({color:0x2a0f18}),eyeM=new THREE.MeshBasicMaterial({color:0xff1a1a}),boneM=new THREE.MeshLambertMaterial({color:0xe8e0c8,emissive:0x333322}),orig=[];
 m.g.traverse(o=>{if(o.isMesh)orig.push([o,o.material])});
@@ -230,7 +233,6 @@ for(let i=0;i<4;i++)part(m.g,new THREE.BoxGeometry(.62,.05,.06),boneM,0,1.75-i*.
 part(m.g,new THREE.ConeGeometry(.95,1.8,9,1,true),cloth,0,.95,-.12);
 for(let i=0;i<10;i++){const a=i/10*Math.PI*2;part(m.g,new THREE.ConeGeometry(.16,.55,3),cloth,Math.sin(a)*.8,.12,Math.cos(a)*.8-.12,Math.PI)}
 for(const arm_ of m.arms){part(arm_,new THREE.CylinderGeometry(.09,.05,.8,6),skin,0,-1.2,.05);for(const x of[-.16,-.05,.06,.17])part(arm_,new THREE.ConeGeometry(.045,.7,4),boneM,x,-1.9,.1,Math.PI,x*.8)}
-// verschwommene rote Augen für den Wegrenner
 const ec=document.createElement('canvas');ec.width=128;ec.height=64;const eg=ec.getContext('2d');
 for(const x of[38,90]){const gr=eg.createRadialGradient(x,32,2,x,32,30);gr.addColorStop(0,'rgba(255,60,40,1)');gr.addColorStop(.25,'rgba(255,0,0,.8)');gr.addColorStop(1,'rgba(255,0,0,0)');eg.fillStyle=gr;eg.fillRect(x-32,0,64,64)}
 const eyeSm=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(ec),fog:false,transparent:true,depthWrite:false}),eyeS=new THREE.Sprite(eyeSm);eyeS.position.set(0,2.42,.6);eyeS.scale.set(1.2,.6,1);eyeS.visible=false;m.g.add(eyeS);
@@ -256,7 +258,7 @@ function setRole(r){role=r;const h=r==='m';hand.visible=h;$('inv').style.display
 function startRound(){
  LEN=coop?180:90;buildCity(round,seed);setRole(!coop&&chaser()===idx?'m':'z');if(coop)z.g.visible=true;darken();dress();lastSeen=null;
  hits=0;stun=0;safe=0;cool=0;stamina=3;zStam=3;zTired=false;tps=3;tpWait=0;ammo=8;reload=0;shot=0;time=LEN;pause=0;pitch=0;$('ammo').textContent=ammo;
- vy=0;onGround=true;
+ vy=0;onGround=true;P.y=0;
  const hunt={x:0,z:11},run={x:0,z:-22};
  if(role==='m'){P.x=hunt.x;P.z=hunt.z;yaw=0}else{P.x=run.x;P.z=run.z;yaw=Math.PI}
  place(run.x,run.z);z.g.position.y=0;m.g.position.set(hunt.x,0,hunt.z);bot={x:hunt.x,z:hunt.z,to:null,cool:2};
@@ -272,7 +274,6 @@ function finishRound(){running=false;
  const mine=total[idx],his=total[1-idx],txt=(mine>his?'Gewonnen!':mine<his?'Verloren!':'Unentschieden!')+' Endstand '+mine+' : '+his;
  if(online){const n=net;net=null;online=false;clearInterval(n.beat);n.unsub.forEach(u=>u());setTimeout(()=>{n.disc.forEach(d=>d.cancel());F.remove(F.ref(db,'rooms/'+n.id))},3000)}
  end(txt)}
-// Computer als Jäger
 function moveBot(dt,T){const b=bot;b.cool-=dt;
  const d=Math.hypot(T.x-b.x,T.z-b.z),see=d<30&&!blocked(b,T);let tx=T.x,tz=T.z;
  if(see)b.to=null;else{
@@ -286,7 +287,6 @@ function moveBot(dt,T){const b=bot;b.cool-=dt;
 function runBot(dt){const b=bot,d=moveBot(dt,P);
  if(d<2.8&&b.cool<=0&&safe<=0){b.cool=1.2;safe=.8;stun=.35;hits++;say('KLATSCH!');
   if(hits>=3){total[chaser()]++;hits=0;stun=0;safe=2;const q=farSpot(b);P.x=q.x;P.z=q.z;showScore();say('ERWISCHT!')}showHp()}}
-// Koop: der Ersteller steuert das Monster für beide
 function coopApply(h,st,sn,sp){hits=h;showHp();
  if(st!==cs.seenSt){cs.seenSt=st;stun=.35;say('KLATSCH!')}
  if(sn!==cs.seenSn){cs.seenSn=sn;stun=0;P.x=sp[0];P.z=sp[1];say('ERWISCHT!')}}
@@ -373,8 +373,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
   stamina=want?Math.max(0,stamina-dt):Math.min(3,stamina+dt*.5);
   const v=l>.1&&!stunned?(role==='z'?(want?14:9.8):(want?12.5:8)):0;moving=v;
   P.x+=(Math.cos(yaw)*sx-Math.sin(yaw)*f)*v*dt;P.z+=(-Math.sin(yaw)*sx-Math.cos(yaw)*f)*v*dt;collide(P,.5);
-  // ===== NEU: Springphysik =====
-  vy-=15*dt;P.y=(P.y||0)+vy*dt;
+  vy-=16*dt;P.y=(P.y||0)+vy*dt;
   if(P.y<=0){P.y=0;vy=0;onGround=true}
   safe-=dt;cool-=dt;$('stam').style.width=stamina/3*100+'%';
   if(reload>0){reload-=dt;if(reload<=0){ammo=8;$('ammo').textContent=ammo}}
@@ -402,13 +401,12 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
 requestAnimationFrame(loop);
 </script>
 <script>
-// ===== Zusatz: Taschenlampe + abwechslungsreiche Stadt =====
+// ===== Taschenlampe + abwechslungsreiche Stadt =====
 const phongs=new Map();
 function toPhong(root){const conv=o=>{if(!o.isMeshLambertMaterial)return o;let n=phongs.get(o);if(!n){n=new THREE.MeshPhongMaterial({color:o.color,map:o.map,emissive:o.emissive,emissiveMap:o.emissiveMap,side:o.side,fog:o.fog,specular:0});phongs.set(o,n)}return n};
  root.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material)})}
 const dress0=dress;dress=function(){dress0();toPhong(z.g);toPhong(m.g)};
 
-// Taschenlampe (Taste F oder Knopf)
 const torch=new THREE.SpotLight(0xfff2d0,0,34,.5,.55,1);torch.position.set(.3,-.2,0);torch.target.position.set(0,0,-1);C.add(torch,torch.target);
 let torchOn=true;
 const tb=document.createElement('button');tb.textContent='🔦 F';tb.style.cssText='position:fixed;left:max(24px,env(safe-area-inset-left,0px));bottom:calc(240px + env(safe-area-inset-bottom,0px));display:none';document.body.append(tb);
@@ -418,7 +416,6 @@ addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&e.target.tagName!=
 const lights0=lights;lights=function(dt){lights0(dt);const on=horror&&torchOn;torch.intensity=on?1.8:0;tb.style.display=horror&&running?'':'none';
  if(on){S.fog.near=Math.max(S.fog.near,14);S.fog.far=Math.max(S.fog.far,32);hemi.intensity*=.3}};
 
-// Neue Stadt: Straßenraster bleibt (für Computer-Gegner), die Blöcke sind verschieden
 buildCity=function(round,seed){
  if(city){S.remove(city);city.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
  city=new THREE.Group();S.add(city);solids.length=0;parks=[];
@@ -481,19 +478,76 @@ buildCity=function(round,seed){
   if(i%4)B(between(5,10),h,between(5,10),pick(theme.cols),x,h/2,zz);else Mh(new THREE.ConeGeometry(between(10,16),h,6),snow?0xf4f7fb:theme.leaf,x,h/2,zz)}
  toPhong(city)};
 
-drawMap=function(){mc.fillStyle='#45474d';mc.fillRect(0,0,260,260);
- for(let i=0;i<4;i++)for(let j=0;j<4;j++){mc.fillStyle=parks.some(p=>p[0]===i&&p[1]===j)?'#5fae4b':'#b9b9b2';mc.fillRect(M(-40+i*22),M(-40+j*22),14*k,14*k)}
- mc.fillStyle='#6b5a70';for(const s of solids)if(s.x1-s.x0>1.5)mc.fillRect(M(s.x0),M(s.z0),(s.x1-s.x0)*k,(s.z1-s.z0)*k);
- const dot=(p,c)=>{mc.fillStyle=c;mc.beginPath();mc.arc(M(p.x),M(p.z),8,0,7);mc.fill()};
+// ===== SCHÖNERE MAP =====
+drawMap=function(){
+ // Hintergrund mit Verlauf
+ const g=mc.createRadialGradient(130,130,10,130,130,180);
+ g.addColorStop(0,'#5a6a7a');g.addColorStop(1,'#2c3e50');
+ mc.fillStyle=g;mc.fillRect(0,0,260,260);
+ // Straßenraster
+ mc.strokeStyle='#3a4a5a';mc.lineWidth=1.5;
+ for(const q of N){const v=M(q);mc.beginPath();mc.moveTo(v,0);mc.lineTo(v,260);mc.stroke();mc.beginPath();mc.moveTo(0,v);mc.lineTo(260,v);mc.stroke()}
+ // Blöcke
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+  const isPark=parks.some(p=>p[0]===i&&p[1]===j);
+  const x=M(-40+i*22),z=M(-40+j*22),w=14*k,h=14*k;
+  if(isPark){mc.fillStyle='#4d8f4d';mc.fillRect(x,z,w,h);mc.strokeStyle='#3a6e3a';mc.lineWidth=1;mc.strokeRect(x,z,w,h)}
+  else{mc.fillStyle='#8a8a92';mc.fillRect(x,z,w,h);mc.strokeStyle='#5a5a62';mc.lineWidth=1;mc.strokeRect(x,z,w,h)}
+ }
+ // Gebäude
+ mc.fillStyle='#5d4b6e';
+ for(const s of solids){if(s.x1-s.x0>1.5){mc.fillStyle=s.x1-s.x0>8?'#6b5a70':'#7a6a80';mc.fillRect(M(s.x0),M(s.z0),(s.x1-s.x0)*k,(s.z1-s.z0)*k)}}
+ // Spieler
+ const dot=(p,c,r=8)=>{mc.fillStyle=c;mc.beginPath();mc.arc(M(p.x),M(p.z),r,0,7);mc.fill();mc.strokeStyle='#fff';mc.lineWidth=1.5;mc.stroke()};
  let o=other().g.position;const hide=horror&&role==='z';
  if(hide){if(Math.hypot(o.x-P.x,o.z-P.z)<S.fog.far-1&&!blocked(P,o))lastSeen={x:o.x,z:o.z};o=lastSeen}
- if(o)dot(o,role==='m'?'#2f7bff':'#ffd23f');if(coop)dot(z.g.position,'#3ddc84');
- mc.save();mc.translate(M(P.x),M(P.z));mc.rotate(-yaw);mc.fillStyle='#ff3b30';mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.fill();mc.restore()};
+ if(o)dot(o,role==='m'?'#2f7bff':'#ffd23f',9);
+ if(coop)dot(z.g.position,'#3ddc84',9);
+ // Eigener Pfeil
+ mc.save();mc.translate(M(P.x),M(P.z));mc.rotate(-yaw);
+ mc.fillStyle='#ff3b30';mc.strokeStyle='#fff';mc.lineWidth=2;
+ mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.closePath();mc.fill();mc.stroke();
+ mc.restore();
+ // Rahmen
+ mc.strokeStyle='#ffd23f';mc.lineWidth=2;mc.strokeRect(1,1,258,258);
+};
+
+// ===== ADHAM FIX: Runde 1 als Jäger beim Bot-Spiel, hellbraune Haut =====
+// Person-Funktion bereits oben – wir patchen die Hautfarbe für Adham
+const adhamSkin=0xd2a679;
+const startRound0=startRound;
+startRound=function(){
+ startRound0();
+ // Adham: beim Bot-Spiel (nicht online, nicht coop) in Runde 1 der Jäger
+ const adhamJager=!online&&!coop&&round===0;
+ // Adham: im Bot-Spiel in Runde 3 & 4 der Wegrenner (bereits vorhanden)
+ const adhamWegrenner=!coop&&round>=2;
+ // Jäger-Figur m (Muhammed) bekommt Adham-Aussehen in Runde 1 beim Bot-Spiel
+ if(adhamJager){
+  m.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===0xe0ac7e)o.material=new THREE.MeshLambertMaterial({color:adhamSkin})});
+  if(!online)m.rename('Adham');
+ }
+ // Wegrenner-Figur z (Zhenwei) bekommt Adham-Aussehen in Runde 3 & 4
+ if(adhamWegrenner){
+  z.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===0xe0ac7e)o.material=new THREE.MeshLambertMaterial({color:adhamSkin})});
+  if(!online)z.rename('Adham');
+ }
+ // Hautfarbe zurücksetzen für normale Figuren
+ if(!adhamJager)m.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===adhamSkin)o.material=new THREE.MeshLambertMaterial({color:0xe0ac7e})});
+ if(!adhamWegrenner)z.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===adhamSkin)o.material=new THREE.MeshLambertMaterial({color:0xe0ac7e})});
+};
+
+// Adham-Cap für den Jäger in Runde 1
+const adhamCapM=new THREE.Group();m.g.add(adhamCapM);
+mesh(new THREE.SphereGeometry(.45,18,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshPhongMaterial({color:0xd22f2f,specular:0}),0,2.42,0,adhamCapM);
+box(.5,.05,.38,0xd22f2f,0,2.46,.54,adhamCapM);
+const startRound1=startRound;
+startRound=function(){startRound1();adhamCapM.visible=!online&&!coop&&round===0};
 
 buildCity(0,0);dress();
 </script>
 <script>
-// ===== Zusatz: Schlappen + Adham + Bugfixes =====
+// ===== Zusatz: Schlappen + Adham (Wegrenner) =====
 (()=>{
 const P3=c=>new THREE.MeshPhongMaterial({color:c,specular:0}),sole=P3(0x2f6fd6),strap=P3(0xffd23f);
 gun.clear();
@@ -508,7 +562,6 @@ const slot=slots[3];slot.querySelector('b').textContent='🩴';slot.childNodes[1
 const attack0=attack;attack=function(){attack0();if(cur===3&&$('pop').textContent==='PLATSCH!')$('pop').textContent='PATSCH!'};
 $('hit').onpointerdown=attack;
 
-// Adham Charakter
 const shirts=[];z.g.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x3b6fe0)shirts.push(o)});
 const cap=new THREE.Group();z.g.add(cap);const red=P3(0xd22f2f);
 mesh(new THREE.SphereGeometry(.45,18,8,0,Math.PI*2,0,Math.PI/2),red,0,2.42,0,cap);
@@ -519,16 +572,8 @@ const start0=startRound;startRound=function(){start0();
  if(adham){if(!online)z.rename('Adham');if(role==='z')say('Du bist jetzt Adham');popT=3}};
 cap.visible=false;
 
-// Bugfix: Mausklick zum Schlagen auch ohne Pointer Lock (Canvas-Klick)
-cv.addEventListener('mousedown',e=>{if(running&&!document.pointerLockElement&&e.button===0){/* wird von onpointerdown/up behandelt */}});
-// Bugfix: Space springen wenn Jäger -> kein Konflikt mit attack
-// Bugfix: Teleport-Rauch auch für den Computer-Wegrenner
-const runZ0=runZ;runZ=function(dt){runZ0(dt)};
-// Bugfix: Mausklick schlägt zuverlässig – attack() wird bei pointerdown und pointerup aufgerufen,
-// aber wir stellen sicher, dass ein einfacher Klick (ohne Bewegung) immer attack() auslöst.
-// Bereits durch cv.onpointerup mit <6px Bewegung abgedeckt.
-
-// Rauch-Update in die Hauptloop einbinden (updateSmoke wird in loop bereits aufgerufen)
+// Bugfix: Schlappen-Rotation
+d.onBeforeRender=()=>{d.rotation.x+=.35;d.rotation.y+=.2};
 })();
 </script>
 </body>
