@@ -44,7 +44,7 @@ button{font:700 18px system-ui;padding:12px 28px;border:0;border-radius:10px;bac
 <div id="inv"><button class="on"><b>➰</b>1 Gürtel</button><button><b>🔨</b>2 Hammer</button><button><b>👊</b>3 Faust</button><button><b>🩴</b>4 Schlappe <i id="ammo">8</i></button></div>
 <div id="hit">Angriff</div><div id="tp">Teleport <b id="tpn">3</b></div>
 <div id="stick"><div id="knob"></div></div><div id="sprint">Sprint</div>
-<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q, Space = Springen.<br><br>WASD, Maus, Shift = Sprint<br><b>Linksklick = Schlagen · Rechtsklick = Werfen (Schlappe)</b><br>Space = Springen</p>
+<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q, Space = Springen.<br><br>WASD, Maus, Shift = Sprint<br><b>Linksklick = Schlagen · Rechtsklick = Werfen (Schlappe)</b><br>Space = Springen · E = Schlagen · R = Werfen</p>
 <div id="menu">
 <input id="name" maxlength="12" placeholder="Dein Name">
 <input id="code" maxlength="12" placeholder="Raumcode (leer = zufällig)">
@@ -204,7 +204,7 @@ let yaw=0,pitch=0,jx=0,jz=0,touchSprint=false,drag=null;
 function look(dx,dy,f){yaw-=dx*f;pitch=Math.max(-.9,Math.min(.9,pitch-dy*f))}
 const cv=R.domElement;
 function lock(){if(matchMedia('(pointer:fine)').matches&&cv.requestPointerLock){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
-cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,btn:e.button};cv.setPointerCapture(e.pointerId);if(running&&e.pointerType==='mouse'){if(document.pointerLockElement){if(e.button===0)attack();else if(e.button===2)throwSlipper()}else lock()}};
+cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,btn:e.button};cv.setPointerCapture(e.pointerId);if(running&&e.pointerType==='mouse'){if(!document.pointerLockElement)lock();if(e.button===0)attack();else if(e.button===2)throwSlipper()}};
 cv.onpointermove=e=>{if(!document.pointerLockElement&&drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,.006);drag.x=e.clientX;drag.y=e.clientY}};
 cv.onpointerup=e=>{if(drag&&e.pointerType==='mouse'&&!document.pointerLockElement&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6){if(e.button===0)attack();else if(e.button===2)throwSlipper()}drag=null};cv.onpointercancel=()=>drag=null;
 cv.oncontextmenu=e=>e.preventDefault();
@@ -377,7 +377,7 @@ async function match(key,name){
   if(coop){if(n.me==='host')return;time=g.time;total=[g.t0,0];$('time').textContent=Math.ceil(time);showScore();coopApply(g.h[1],g.st[1],g.sn[1],g.sp[1]);
    const p=m.g.position,dx=g.bx-p.x,dz=g.bz-p.z;p.x=g.bx;p.z=g.bz;m.g.rotation.y=g.by;animate(m,Math.hypot(dx,dz)*14,.066);mW.forEach((w,i)=>w.visible=i===0);if(g.over)coopEnd();return}
   time=g.time;total=[g.t0,g.t1];hits=g.hits;$('time').textContent=Math.ceil(time);showScore();showHp();
-  if(g.hpN!==undefined){ohp=g.hpN;$('hpTxt').textContent=Math.round(ohp)+'/100';$('hpBar').style.width=Math.max(0,ohp)+'%'}
+  if(g.hpN!==undefined)ohp=g.hpN;
   if(g.spawn!==n.spawn){n.spawn=g.spawn;P.x=g.sx;P.z=g.sz;say('ERWISCHT!');stun=0}
   if(g.stunN!==n.stunN){n.stunN=g.stunN;if(g.dur>0){stun=g.dur;say('AUA!')}}
   if(g.over)finishRound()}));
@@ -429,7 +429,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
  segs.forEach((q,i)=>{q.rotation.z=i?Math.sin(swing-i*.6)*.22:Math.sin(swing)*.5+.25;q.rotation.x=i?Math.cos(swing-i*.6)*.12:-.3});
  drops.forEach((d,i)=>{const k_=(.3-shot)/.3*16-i*.6;d.visible=shot>0&&k_>1;if(d.visible)d.position.copy(shotFrom).addScaledVector(shotDir,k_)});shot-=dt;
  if(waveT>0){waveT-=dt;wave.position.addScaledVector(waveDir,26*dt);wave.scale.setScalar(1+(.4-waveT)*5)}else wave.visible=false;
- updateSmoke(dt);
+ updateSmoke(dt);updateThrown(dt);
  C.position.set(P.x,2.2+(P.y||0)+Math.sin(bob)*(moving?.07:0),P.z);C.rotation.set(pitch,yaw,0);
  lights(dt);drawMap();R.clear();R.render(S,C);R.clearDepth();R.render(V,VC)}
 requestAnimationFrame(loop);
@@ -675,8 +675,6 @@ function updateThrown(dt){
   }
  }
 }
-updateSmoke(dt);
-updateThrown(dt);   // <-- NEU
 
 buildCity(0,0);dress();
 </script>
@@ -695,6 +693,55 @@ mW[3].geometry=new THREE.BoxGeometry(.24,.08,.55);mW[3].material=sole;
 const slot=slots[3];slot.querySelector('b').textContent='🩴';slot.childNodes[1].textContent='4 Schlappe ';slot.style.fontSize='11px';
 $('inv').children[3].title='Linksklick = Schlagen, Rechtsklick = Werfen';
 })();
+</script>
+<script>
+// ===== HEALTHBARS ÜBER SPIELERN =====
+(()=>{
+ const mk=parent=>{const g=new THREE.Group();g.position.y=3.05;parent.add(g);
+  const bg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x1d2440,depthTest:false,transparent:true,opacity:.9}));
+  bg.scale.set(1.5,.2,1);bg.renderOrder=998;g.add(bg);
+  const f=new THREE.Sprite(new THREE.SpriteMaterial({color:0x3ddc84,depthTest:false}));
+  f.scale.set(1.4,.12,1);f.renderOrder=999;g.add(f);
+  return{g,f}};
+ const barZ=mk(z.g),barM=mk(m.g);
+ function tick(){requestAnimationFrame(tick);
+  [barZ,barM].forEach(b=>b.g.visible=false);
+  if(!running)return;
+  let shown,target;
+  if(role==='m'){shown=barZ;target=online&&net&&net.o?net.o.hp:ohp}
+  else{shown=barM;target=online&&net&&net.o?net.o.hp:100}
+  if(!shown)return;
+  shown.g.visible=true;
+  const p=Math.max(.001,Math.min(1,(target==null?100:target)/100));
+  shown.f.scale.x=1.4*p;shown.f.position.x=-(1-p)*.7;
+  shown.f.material.color.setHex(p>.6?0x3ddc84:p>.3?0xffd23f:0xe04b4b);
+ }
+ tick();
+})();
+</script>
+<script>
+// ===== BULLETPROOF MAUSTASTEN (Capture-Phase, klappt immer) =====
+addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='mouse')return;
+ if(e.target.closest&&e.target.closest('button,input,select,a,#box,#hud,#map,#status,#msg'))return;
+ if(!running)return;
+ if(e.button===0){ // Links: schlagen
+  if(!document.pointerLockElement)lock();
+  if(role==='m')attack();
+  else if(!e.repeat){say('Du bist WEGRENNER – fliehen! Q = Teleport');popT=1.2}
+ }else if(e.button===2){ // Rechts: Schlappe werfen (auto-equip)
+  e.preventDefault();
+  if(role==='m'){equip(3);throwSlipper()}
+  else{say('Du bist WEGRENNER – fliehen!');popT=1.2}
+ }
+},true);
+addEventListener('contextmenu',e=>{if(running)e.preventDefault()});
+// Tastatur-Backup: E = schlagen, R = werfen (falls Maus komplett blockiert ist)
+addEventListener('keydown',e=>{
+ if(!running||e.repeat||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+ if(e.code==='KeyE'&&role==='m')attack();
+ if(e.code==='KeyR'&&role==='m'){equip(3);throwSlipper()}
+});
 </script>
 </body>
 </html>
