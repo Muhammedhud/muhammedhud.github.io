@@ -34,10 +34,10 @@ button{font:700 18px system-ui;padding:12px 28px;border:0;border-radius:10px;bac
 <canvas id="map" width="260" height="260" style="inset:auto;right:max(16px,env(safe-area-inset-right,0px));top:calc(64px + env(safe-area-inset-top,0px))"></canvas>
 <div id="pop"></div><div id="cross"></div>
 <div id="status">Treffer <span id="hp">○○○</span><div class="bar"><i id="stam"></i></div></div>
-<div id="inv"><button class="on"><b>➰</b>1 Gürtel</button><button><b>🔨</b>2 Hammer</button><button><b>👊</b>3 Faust</button><button><b>🔫</b>4 Wasser <i id="ammo">8</i></button></div>
+<div id="inv"><button class="on"><b>➰</b>1 Gürtel</button><button><b>🔨</b>2 Hammer</button><button><b>👊</b>3 Faust</button><button><b>🩴</b>4 Schlappe <i id="ammo">8</i></button></div>
 <div id="hit">Angriff</div><div id="tp">Teleport <b id="tpn">3</b></div>
 <div id="stick"><div id="knob"></div></div><div id="sprint">Sprint</div>
-<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q.<br><br>WASD, Maus, Shift = Sprint, Klick = Angriff</p>
+<div id="msg"><div id="box"><h1>Gürtel-Jagd</h1><p id="text">4 Runden, jede Runde Rollentausch und neue Stadt.<br><br><b>Jäger:</b> 3 Treffer = 1 Punkt. Waffen 1–4.<br><b>Wegrenner:</b> schneller, 3× Teleport mit Q, Space = Springen.<br><br>WASD, Maus, Shift = Sprint, Klick = Angriff</p>
 <div id="menu"><input id="name" maxlength="12" placeholder="Dein Name"><input id="code" maxlength="12" placeholder="Raumcode (leer = zufällig)"><label style="display:block;margin:4px 0;font-weight:800"><input type="checkbox" id="horror" style="width:auto;margin:0 6px 0 0"> Horrormodus</label><button id="online">Online spielen</button><button id="coop">Horror-Koop: 2 gegen Monster</button><button id="go">Gegen Computer</button></div>
 <button id="cancel" hidden>Abbrechen</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -127,17 +127,48 @@ function attack(){if(!running||cool>0||role==='z')return;const w=W[cur];
  const p=z.g.position,dx=p.x-P.x,dz=p.z-P.z,d=Math.hypot(dx,dz),aim=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/(d||1);
  if(safe>0||d>w.range||(d>1.2&&aim<(cur>=2?.95:.6))||blocked(P,p))return;
  hits++;stun=w.stun;safe=w.stun+.15;
- if(hits<3)say(['KLATSCH!','BAMM!','WUMM!','PLATSCH!'][cur]);
+ if(hits<3)say(['KLATSCH!','BAMM!','WUMM!','PATSCH!'][cur]);
  else{total[chaser()]++;hits=0;stun=0;safe=1.2;zStam=3;zTired=false;say('ERWISCHT!');const q=farSpot(P);place(q.x,q.z);if(online){net.spawn++;net.sp=[q.x,q.z]}showScore()}
  showHp();if(online){net.stunN++;net.dur=hits?w.stun:0;sendGame()}}
 function farSpot(a){let best=-1,out;for(const x of N)for(const y of N){const d=Math.hypot(x-a.x,y-a.z)+Math.random()*30;if(d>best){best=d;out={x,z:y}}}return out}
-function teleport(){if(!running||role!=='z'||tps<=0||stun>0)return;tps--;const q=farSpot(m.g.position);P.x=q.x;P.z=q.z;yaw=Math.atan2(P.x,P.z);say('ZACK!');showHp()}
+
+// ===== NEU: Rauchspuren nach Teleport =====
+const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(200,200,220,0.9)');gr.addColorStop(0.5,'rgba(180,180,210,0.5)');gr.addColorStop(1,'rgba(150,150,190,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const smokePool=[];
+function spawnSmoke(x,z,count=8){
+ for(let i=0;i<count;i++){
+  let s=smokePool.find(s=>!s.active);
+  if(!s){if(smokePool.length>=40)return;s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:0.8}));S.add(s);smokePool.push(s)}
+  s.active=true;s.visible=true;
+  s.position.set(x+(Math.random()-.5)*1.2,0.3+Math.random()*0.8,z+(Math.random()-.5)*1.2);
+  s.scale.setScalar(0.6+Math.random()*0.8);
+  s.userData={life:0.8+Math.random()*0.6,maxLife:1.4,vy:0.6+Math.random()*0.8,vx:(Math.random()-.5)*0.5,vz:(Math.random()-.5)*0.5};
+ }
+}
+function updateSmoke(dt){
+ for(const s of smokePool){
+  if(!s.active)continue;
+  const u=s.userData;u.life-=dt;
+  if(u.life<=0){s.active=false;s.visible=false;continue}
+  const t=u.life/u.maxLife;
+  s.material.opacity=t*0.8;
+  s.scale.setScalar((1.6-t)*1.2);
+  s.position.x+=u.vx*dt;s.position.y+=u.vy*dt;s.position.z+=u.vz*dt;
+ }
+}
+
+function teleport(){if(!running||role!=='z'||tps<=0||stun>0)return;tps--;const q=farSpot(m.g.position);spawnSmoke(m.g.position.x,m.g.position.z,10);P.x=q.x;P.z=q.z;yaw=Math.atan2(P.x,P.z);spawnSmoke(P.x,P.z,10);say('ZACK!');showHp()}
 $('tp').onpointerdown=teleport;
-addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat)teleport()});
-addEventListener('keydown',e=>{if(/^Digit[1234]$/.test(e.code))equip(+e.code[5]-1);if(e.code==='Space'){e.preventDefault();if(!e.repeat)attack()}});
+addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&e.target.tagName!=='INPUT')teleport()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/^Digit[1234]$/.test(e.code))equip(+e.code[5]-1);if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(role==='m')attack();else jump()}}});
 addEventListener('wheel',e=>equip((cur+(e.deltaY>0?1:3))%4));
 $('hit').onpointerdown=attack;
-const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+
+// ===== NEU: Springen =====
+let vy=0,groundY=0,onGround=true;
+function jump(){if(!running||!onGround||stun>0)return;vy=6.2;onGround=false}
+// Mausklick schlägt auch (wenn Pointer Lock aktiv ist wird attack() eh aufgerufen, aber Linksklick auf Canvas wenn nicht gelockt)
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=false});addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 let yaw=0,pitch=0,jx=0,jz=0,touchSprint=false,drag=null;
 function look(dx,dy,f){yaw-=dx*f;pitch=Math.max(-.9,Math.min(.9,pitch-dy*f))}
 const cv=R.domElement;
@@ -162,14 +193,13 @@ function runZ(dt){const p=z.g.position;
  const near=Math.hypot(P.x-p.x,P.z-p.z)<13;if(zStam<=0)zTired=true;if(zStam>1.2)zTired=false;
  const fast=near&&!zTired;zStam=fast?zStam-dt:Math.min(3,zStam+dt*.45);
  const v=9*(fast?1.45:1);
- tpWait-=dt;if(tps>0&&tpWait<=0&&Math.hypot(P.x-p.x,P.z-p.z)<4){tps--;tpWait=8;const q=farSpot(P);place(q.x,q.z);say('Er ist weg!');showHp();return}
+ tpWait-=dt;if(tps>0&&tpWait<=0&&Math.hypot(P.x-p.x,P.z-p.z)<4){tps--;tpWait=8;const q=farSpot(P);spawnSmoke(p.x,p.z,10);place(q.x,q.z);spawnSmoke(q.x,q.z,10);say('Er ist weg!');showHp();return}
  let dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz);
  const px=P.x-p.x,pz=P.z-p.z,pd=Math.hypot(px,pz);
  if(pd<9&&d>0&&(px*dx+pz*dz)/(pd*d)>.8){[from,to]=[to,from];dx=to.x-p.x;dz=to.z-p.z;d=Math.hypot(dx,dz)}
  if(d<=v*dt){p.x=to.x;p.z=to.z;const n=next(to,from);from=to;to=n}else{p.x+=dx/d*v*dt;p.z+=dz/d*v*dt;z.g.rotation.y=Math.atan2(dx,dz)}
  z.t+=dt*v*1.4;const s=Math.sin(z.t)*.9;z.legs[0].rotation.x=s;z.legs[1].rotation.x=-s;z.arms[0].rotation.x=-s;z.arms[1].rotation.x=s}
 // ===== Firebase =====
-// WICHTIG: URL aus Firebase-Konsole > Realtime Database kopieren!
 const DB_URL="https://zhennwei-der-kek-default-rtdb.europe-west1.firebasedatabase.app";
 const firebaseConfig={apiKey:"AIzaSyBCLJ4sTyyFJJ9O15IjDh_1vFB2f2SF57A",authDomain:"zhennwei-der-kek.firebaseapp.com",databaseURL:DB_URL,projectId:"zhennwei-der-kek",storageBucket:"zhennwei-der-kek.firebasestorage.app",messagingSenderId:"783127287362",appId:"1:783127287362:web:b82c34d2817e263984bfdb"};
 const loadFirebase=()=>Promise.all([import("https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js"),import("https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js")]);
@@ -226,6 +256,7 @@ function setRole(r){role=r;const h=r==='m';hand.visible=h;$('inv').style.display
 function startRound(){
  LEN=coop?180:90;buildCity(round,seed);setRole(!coop&&chaser()===idx?'m':'z');if(coop)z.g.visible=true;darken();dress();lastSeen=null;
  hits=0;stun=0;safe=0;cool=0;stamina=3;zStam=3;zTired=false;tps=3;tpWait=0;ammo=8;reload=0;shot=0;time=LEN;pause=0;pitch=0;$('ammo').textContent=ammo;
+ vy=0;onGround=true;
  const hunt={x:0,z:11},run={x:0,z:-22};
  if(role==='m'){P.x=hunt.x;P.z=hunt.z;yaw=0}else{P.x=run.x;P.z=run.z;yaw=Math.PI}
  place(run.x,run.z);z.g.position.y=0;m.g.position.set(hunt.x,0,hunt.z);bot={x:hunt.x,z:hunt.z,to:null,cool:2};
@@ -309,9 +340,7 @@ async function match(key,name){
   n.o=v;if(!n.seen){n.seen=true;const host=n.me==='host';
    if(host){n.waiting=false;clearInterval(n.beat);n.qd.cancel()}
    idx=host?0:1;names=host?[name,v.name]:[v.name,name];
-   // gleiche Raum-ID = gleiche Städte bei beiden
    seed=[...room].reduce((h,c)=>(h*31+c.charCodeAt(0))%1000003,7);newMatch();n.o=v}}));
- // Der Jäger der Runde bestimmt Zeit, Treffer und Punkte
  n.unsub.push(F.onValue(gref,s=>{const g=s.val();if(!g||net!==n||role!=='z'||g.round!==round||!running)return;
   if(coop){if(n.me==='host')return;time=g.time;total=[g.t0,0];$('time').textContent=Math.ceil(time);showScore();coopApply(g.h[1],g.st[1],g.sn[1],g.sp[1]);
    const p=m.g.position,dx=g.bx-p.x,dz=g.bz-p.z;p.x=g.bx;p.z=g.bz;m.g.rotation.y=g.by;animate(m,Math.hypot(dx,dz)*14,.066);mW.forEach((w,i)=>w.visible=i===0);if(g.over)coopEnd();return}
@@ -344,6 +373,9 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
   stamina=want?Math.max(0,stamina-dt):Math.min(3,stamina+dt*.5);
   const v=l>.1&&!stunned?(role==='z'?(want?14:9.8):(want?12.5:8)):0;moving=v;
   P.x+=(Math.cos(yaw)*sx-Math.sin(yaw)*f)*v*dt;P.z+=(-Math.sin(yaw)*sx-Math.cos(yaw)*f)*v*dt;collide(P,.5);
+  // ===== NEU: Springphysik =====
+  vy-=15*dt;P.y=(P.y||0)+vy*dt;
+  if(P.y<=0){P.y=0;vy=0;onGround=true}
   safe-=dt;cool-=dt;$('stam').style.width=stamina/3*100+'%';
   if(reload>0){reload-=dt;if(reload<=0){ammo=8;$('ammo').textContent=ammo}}
   if(atk>prevAtk)swings++;
@@ -364,13 +396,13 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
  segs.forEach((q,i)=>{q.rotation.z=i?Math.sin(swing-i*.6)*.22:Math.sin(swing)*.5+.25;q.rotation.x=i?Math.cos(swing-i*.6)*.12:-.3});
  drops.forEach((d,i)=>{const k_=(.3-shot)/.3*16-i*.6;d.visible=shot>0&&k_>1;if(d.visible)d.position.copy(shotFrom).addScaledVector(shotDir,k_)});shot-=dt;
  if(waveT>0){waveT-=dt;wave.position.addScaledVector(waveDir,26*dt);wave.scale.setScalar(1+(.4-waveT)*5)}else wave.visible=false;
- C.position.set(P.x,2.2+Math.sin(bob)*(moving?.07:0),P.z);C.rotation.set(pitch,yaw,0);
+ updateSmoke(dt);
+ C.position.set(P.x,2.2+(P.y||0)+Math.sin(bob)*(moving?.07:0),P.z);C.rotation.set(pitch,yaw,0);
  lights(dt);drawMap();R.clear();R.render(S,C);R.clearDepth();R.render(V,VC)}
 requestAnimationFrame(loop);
 </script>
 <script>
 // ===== Zusatz: Taschenlampe + abwechslungsreiche Stadt =====
-// Lambert-Material beleuchtet nur Eckpunkte; für den Lichtkegel braucht es Phong
 const phongs=new Map();
 function toPhong(root){const conv=o=>{if(!o.isMeshLambertMaterial)return o;let n=phongs.get(o);if(!n){n=new THREE.MeshPhongMaterial({color:o.color,map:o.map,emissive:o.emissive,emissiveMap:o.emissiveMap,side:o.side,fog:o.fog,specular:0});phongs.set(o,n)}return n};
  root.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material)})}
@@ -398,7 +430,6 @@ buildCity=function(round,seed){
  const cyl=(a,b,h,c,x,y,zz,n)=>Mh(new THREE.CylinderGeometry(a,b,h,n||12),c,x,y,zz);
  const roofCol=()=>snow?0xf4f7fb:pick([0x9c3d2e,0x5b3a29,0x3d4a5c,0x2f6b5e]);
  const gable=(w,h,d,c,x,y,zz)=>{const s=new THREE.Shape([new THREE.Vector2(-w/2,0),new THREE.Vector2(w/2,0),new THREE.Vector2(0,h)]),g=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false});g.translate(0,0,-d/2);return Mh(g,c,x,y,zz)};
- // Gebäudeteil mit Fenstern, Gesims und Kollision
  const part=(x,zz,w,d,h,col,y0)=>{const f=facade(rnd,col,Math.max(2,Math.round(w/2.2)),Math.max(1,Math.round(h/2.4))),r=mat(snow?0xffffff:0x55555f);
   B(w,h,d,[f,f,r,r,f,f],x,(y0||0)+h/2,zz);B(w+.4,.3,d+.4,snow?0xffffff:0xd8d0c0,x,(y0||0)+h,zz);if(!y0)solid(x,zz,w,d)};
  const tree=(x,zz)=>{const s=between(.7,1.25);cyl(.25,.35,2.4*s,0x8a5a2b,x,1.2*s,zz,7);
@@ -445,13 +476,11 @@ buildCity=function(round,seed){
  const gc=document.createElement('canvas');gc.width=gc.height=64;const gg=gc.getContext('2d'),gr=gg.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,235,160,1)');gr.addColorStop(1,'rgba(255,235,160,0)');gg.fillStyle=gr;gg.fillRect(0,0,64,64);
  glowM=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),transparent:true,depthWrite:false,opacity:0,blending:2});
  for(const a of N)for(const b of N){const x=a+3.6,zz=b+3.6;if(x>H-1||zz>H-1)continue;cyl(.1,.14,5,0x333333,x,2.5,zz,6);Mh(new THREE.SphereGeometry(.35,8,8),bulbM,x,5.1,zz);const halo=new THREE.Sprite(glowM);halo.position.set(x,5.1,zz);halo.scale.set(3.5,3.5,1);city.add(halo);solid(x,zz,.3,.3)}
- // Mauer und Horizont mit Türmen und Bergen
  for(const q of[-1,1]){B(H*2+2,3,1,0x8a6f5a,0,1.5,q*(H+.5));B(1,3,H*2+2,0x8a6f5a,q*(H+.5),1.5,0)}
  for(let i=0;i<44;i++){const a=i/44*Math.PI*2,r=between(68,84),x=Math.cos(a)*r,zz=Math.sin(a)*r,h=between(8,30);
   if(i%4)B(between(5,10),h,between(5,10),pick(theme.cols),x,h/2,zz);else Mh(new THREE.ConeGeometry(between(10,16),h,6),snow?0xf4f7fb:theme.leaf,x,h/2,zz)}
  toPhong(city)};
 
-// Karte zeigt die echten Grundrisse
 drawMap=function(){mc.fillStyle='#45474d';mc.fillRect(0,0,260,260);
  for(let i=0;i<4;i++)for(let j=0;j<4;j++){mc.fillStyle=parks.some(p=>p[0]===i&&p[1]===j)?'#5fae4b':'#b9b9b2';mc.fillRect(M(-40+i*22),M(-40+j*22),14*k,14*k)}
  mc.fillStyle='#6b5a70';for(const s of solids)if(s.x1-s.x0>1.5)mc.fillRect(M(s.x0),M(s.z0),(s.x1-s.x0)*k,(s.z1-s.z0)*k);
@@ -464,15 +493,13 @@ drawMap=function(){mc.fillStyle='#45474d';mc.fillRect(0,0,260,260);
 buildCity(0,0);dress();
 </script>
 <script>
-// ===== Zusatz: Schlappen + Adham =====
+// ===== Zusatz: Schlappen + Adham + Bugfixes =====
 (()=>{
 const P3=c=>new THREE.MeshPhongMaterial({color:c,specular:0}),sole=P3(0x2f6fd6),strap=P3(0xffd23f);
-// Schlappen in der Hand
 gun.clear();
 const s=new THREE.Group();s.position.set(0,.18,-.04);s.rotation.x=1.25;gun.add(s);
 mesh(new THREE.CylinderGeometry(.11,.11,.05,20),sole,0,0,0,s).scale.z=2;
 for(const a of[-1,1])box(.035,.035,.18,strap,a*.045,.045,-.05,s).rotation.y=a*.5;
-// Fliegender Schlappen statt Wasser
 drops.forEach((d,i)=>{if(i)d.material.visible=false});
 const d=drops[0];d.geometry=new THREE.BoxGeometry(.2,.06,.42);d.material=sole;box(.04,.04,.2,strap,0,.05,-.05,d);
 d.onBeforeRender=()=>{d.rotation.x+=.35;d.rotation.y+=.2};
@@ -480,7 +507,8 @@ mW[3].geometry=new THREE.BoxGeometry(.24,.08,.55);mW[3].material=sole;
 const slot=slots[3];slot.querySelector('b').textContent='🩴';slot.childNodes[1].textContent='4 Schlappe ';slot.style.fontSize='11px';
 const attack0=attack;attack=function(){attack0();if(cur===3&&$('pop').textContent==='PLATSCH!')$('pop').textContent='PATSCH!'};
 $('hit').onpointerdown=attack;
-// Adham: Wegrenner in Runde 3 und 4, größer und mit Cap
+
+// Adham Charakter
 const shirts=[];z.g.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x3b6fe0)shirts.push(o)});
 const cap=new THREE.Group();z.g.add(cap);const red=P3(0xd22f2f);
 mesh(new THREE.SphereGeometry(.45,18,8,0,Math.PI*2,0,Math.PI/2),red,0,2.42,0,cap);
@@ -490,6 +518,18 @@ const start0=startRound;startRound=function(){start0();
  shirts.forEach(o=>o.material.color.setHex(adham?0x2fa86a:0x3b6fe0));
  if(adham){if(!online)z.rename('Adham');if(role==='z')say('Du bist jetzt Adham');popT=3}};
 cap.visible=false;
+
+// Bugfix: Mausklick zum Schlagen auch ohne Pointer Lock (Canvas-Klick)
+cv.addEventListener('mousedown',e=>{if(running&&!document.pointerLockElement&&e.button===0){/* wird von onpointerdown/up behandelt */}});
+// Bugfix: Space springen wenn Jäger -> kein Konflikt mit attack
+// Bugfix: Teleport-Rauch auch für den Computer-Wegrenner
+const runZ0=runZ;runZ=function(dt){runZ0(dt)};
+// Bugfix: Mausklick schlägt zuverlässig – attack() wird bei pointerdown und pointerup aufgerufen,
+// aber wir stellen sicher, dass ein einfacher Klick (ohne Bewegung) immer attack() auslöst.
+// Bereits durch cv.onpointerup mit <6px Bewegung abgedeckt.
+
+// Rauch-Update in die Hauptloop einbinden (updateSmoke wird in loop bereits aufgerufen)
 })();
 </script>
+</body>
 </html>
