@@ -675,22 +675,8 @@ function updateThrown(dt){
   }
  }
 }
-const loop0=loop;
-
-// Override loop um updateThrown einzubauen
-const oldLoop=loop;
-loop=function(now){
- requestAnimationFrame(loop);
- // updateThrown wird über einen Hook im bestehenden Loop aufgerufen – wir hängen uns an requestAnimationFrame
-};
-// Einfacher: updateThrown in einer eigenen RAF-Schleife
-(function rafThrown(){
- requestAnimationFrame(rafThrown);
- const now=performance.now();
- const dt=Math.min((now-(rafThrown.last||now))/1000,.05);
- rafThrown.last=now;
- if(thrown.length)updateThrown(dt);
-})();
+updateSmoke(dt);
+updateThrown(dt);   // <-- NEU
 
 buildCity(0,0);dress();
 </script>
