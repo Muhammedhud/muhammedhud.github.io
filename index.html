@@ -92,9 +92,10 @@ function buildCity(round,seed){
 function label(t){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 40px sans-serif';g.textAlign='center';g.lineWidth=7;g.strokeStyle='#1d2440';g.strokeText(t,128,46);g.fillStyle='#fff';g.fillText(t,128,46);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(2.4,.6,1);s.position.y=3.1;return s}
 function person(name,shirt,pants,hair,skinTone){const g=new THREE.Group(),limb=(x,y,len,c)=>{const p=new THREE.Group();p.position.set(x,y,0);box(.26,len,.26,c,0,-len/2,0,p);g.add(p);return p};
  const legs=[limb(-.2,1,1,pants),limb(.2,1,1,pants)];box(.8,.9,.45,shirt,0,1.45,0,g);const arms=[limb(-.54,1.85,.85,shirt),limb(.54,1.85,.85,shirt)];
- mesh(new THREE.SphereGeometry(.4,16,14),skinTone||0xe0ac7e,0,2.3,0,g);mesh(new THREE.SphereGeometry(.42,16,8,0,Math.PI*2,0,Math.PI/2.4),hair,0,2.34,0,g);
+ const head=mesh(new THREE.SphereGeometry(.4,16,14),skinTone||0xe0ac7e,0,2.3,0,g);
+ mesh(new THREE.SphereGeometry(.42,16,8,0,Math.PI*2,0,Math.PI/2.4),hair,0,2.34,0,g);
  for(const x of[-.14,.14])mesh(new THREE.SphereGeometry(.06,8,8),0x111111,x,2.33,.37,g);let tag=label(name);g.add(tag);S.add(g);
- return{g,legs,arms,t:0,rename(n){g.remove(tag);tag=label(n);g.add(tag)}}}
+ return{g,legs,arms,t:0,head,rename(n){g.remove(tag);tag=label(n);g.add(tag)}}}
 const z=person('Zhenwei',0x3b6fe0,0x333844,0x0b0b0b),m=person('Muhammed',0xd94141,0x27304f,0x1a120c);m.g.visible=false;
 const mW=[box(.08,.9,.08,0x4a2a12,0,-1.2,0,m.arms[1]),box(.5,.3,.3,0x8d939c,0,-1,0,m.arms[1]),box(.4,.4,.4,0x2bb8a6,0,-.9,0,m.arms[1]),box(.2,.3,.55,0xff8a1f,0,-.9,.2,m.arms[1])];
 const V=new THREE.Scene(),VC=new THREE.PerspectiveCamera(72,1,.05,10);R.autoClear=false;
@@ -170,7 +171,6 @@ $('hit').onpointerdown=attack;
 // ===== SPRINGEN (Jäger + Wegrenner) =====
 let vy=0,onGround=true;
 function jump(){if(!running||!onGround||stun>0)return;vy=6.5;onGround=false}
-// Linksklick schlägt (mit und ohne Pointer Lock)
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=false});addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 let yaw=0,pitch=0,jx=0,jz=0,touchSprint=false,drag=null;
 function look(dx,dy,f){yaw-=dx*f;pitch=Math.max(-.9,Math.min(.9,pitch-dy*f))}
@@ -180,7 +180,6 @@ cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,s
 cv.onpointermove=e=>{if(!document.pointerLockElement&&drag&&drag.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y,.006);drag.x=e.clientX;drag.y=e.clientY}};
 cv.onpointerup=e=>{if(drag&&e.pointerType==='mouse'&&!document.pointerLockElement&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)attack();drag=null};cv.onpointercancel=()=>drag=null;
 addEventListener('mousemove',e=>{if(document.pointerLockElement)look(e.movementX,e.movementY,.0025)});
-// Bugfix: Mausklick schlägt auch wenn Pointer Lock nicht aktiv und Canvas geklickt wird
 cv.addEventListener('mousedown',e=>{if(running&&!document.pointerLockElement&&e.button===0){}});
 const stick=$('stick'),knob=$('knob');
 function joy(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-60)/50,y=(e.clientY-r.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jz=y;knob.style.transform=`translate(${x*35}px,${y*35}px)`}
@@ -476,78 +475,145 @@ buildCity=function(round,seed){
  for(const q of[-1,1]){B(H*2+2,3,1,0x8a6f5a,0,1.5,q*(H+.5));B(1,3,H*2+2,0x8a6f5a,q*(H+.5),1.5,0)}
  for(let i=0;i<44;i++){const a=i/44*Math.PI*2,r=between(68,84),x=Math.cos(a)*r,zz=Math.sin(a)*r,h=between(8,30);
   if(i%4)B(between(5,10),h,between(5,10),pick(theme.cols),x,h/2,zz);else Mh(new THREE.ConeGeometry(between(10,16),h,6),snow?0xf4f7fb:theme.leaf,x,h/2,zz)}
+ // ===== SCHÖNERE STADT: zusätzliche Details =====
+ for(let i=0;i<28;i++){const a=rnd()*Math.PI*2,r=between(52,66),x=Math.cos(a)*r,zz=Math.sin(a)*r;
+  const kind=rnd()<.5?0:1;if(kind===0){cyl(.15,.2,3,0x8a5a2b,x,1.5,zz,6);Mh(new THREE.SphereGeometry(1.8,10,8),theme.leaf,x,3.8,zz)}else{
+   B(between(2,4),between(2,5),between(2,4),pick(theme.cols),x,2.5,zz)}}
+ // Parkbänke & kleine Laternen in der Stadt
+ for(const park of parks){const i=park[0],j=park[1],x=-33+i*22,z=-33+j*22;
+  for(const q of[-2,2]){cyl(.08,.1,2.5,0x333333,x+q,1.25,z+4,6);Mh(new THREE.SphereGeometry(.25,8,8),0xfff2b0,x+q,2.6,z+4)}}
  toPhong(city)};
 
 // ===== SCHÖNERE MAP =====
 drawMap=function(){
- // Hintergrund mit Verlauf
  const g=mc.createRadialGradient(130,130,10,130,130,180);
  g.addColorStop(0,'#5a6a7a');g.addColorStop(1,'#2c3e50');
  mc.fillStyle=g;mc.fillRect(0,0,260,260);
- // Straßenraster
  mc.strokeStyle='#3a4a5a';mc.lineWidth=1.5;
  for(const q of N){const v=M(q);mc.beginPath();mc.moveTo(v,0);mc.lineTo(v,260);mc.stroke();mc.beginPath();mc.moveTo(0,v);mc.lineTo(260,v);mc.stroke()}
- // Blöcke
  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
   const isPark=parks.some(p=>p[0]===i&&p[1]===j);
   const x=M(-40+i*22),z=M(-40+j*22),w=14*k,h=14*k;
   if(isPark){mc.fillStyle='#4d8f4d';mc.fillRect(x,z,w,h);mc.strokeStyle='#3a6e3a';mc.lineWidth=1;mc.strokeRect(x,z,w,h)}
   else{mc.fillStyle='#8a8a92';mc.fillRect(x,z,w,h);mc.strokeStyle='#5a5a62';mc.lineWidth=1;mc.strokeRect(x,z,w,h)}
  }
- // Gebäude
- mc.fillStyle='#5d4b6e';
  for(const s of solids){if(s.x1-s.x0>1.5){mc.fillStyle=s.x1-s.x0>8?'#6b5a70':'#7a6a80';mc.fillRect(M(s.x0),M(s.z0),(s.x1-s.x0)*k,(s.z1-s.z0)*k)}}
- // Spieler
  const dot=(p,c,r=8)=>{mc.fillStyle=c;mc.beginPath();mc.arc(M(p.x),M(p.z),r,0,7);mc.fill();mc.strokeStyle='#fff';mc.lineWidth=1.5;mc.stroke()};
  let o=other().g.position;const hide=horror&&role==='z';
  if(hide){if(Math.hypot(o.x-P.x,o.z-P.z)<S.fog.far-1&&!blocked(P,o))lastSeen={x:o.x,z:o.z};o=lastSeen}
  if(o)dot(o,role==='m'?'#2f7bff':'#ffd23f',9);
  if(coop)dot(z.g.position,'#3ddc84',9);
- // Eigener Pfeil
  mc.save();mc.translate(M(P.x),M(P.z));mc.rotate(-yaw);
  mc.fillStyle='#ff3b30';mc.strokeStyle='#fff';mc.lineWidth=2;
  mc.beginPath();mc.moveTo(0,-13);mc.lineTo(8,9);mc.lineTo(-8,9);mc.closePath();mc.fill();mc.stroke();
  mc.restore();
- // Rahmen
  mc.strokeStyle='#ffd23f';mc.lineWidth=2;mc.strokeRect(1,1,258,258);
 };
 
-// ===== ADHAM FIX: Runde 1 als Jäger beim Bot-Spiel, hellbraune Haut =====
-// Person-Funktion bereits oben – wir patchen die Hautfarbe für Adham
-const adhamSkin=0xd2a679;
+// ===== ADHAM: 30% größer, braune Haut #895129, Afro-Frisur, Cap + Cape, Rollstuhl letzte Runde =====
+const adhamBrown=0x895129;
+function setSkin(root,hex){root.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHex()!==0x111111&&o.material.color.getHex()!==0x0b0b0b&&o.material.color.getHex()!==0x1a120c){if(o.material.color.getHex()===0xe0ac7e||o.material.color.getHex()===adhamBrown)o.material=new THREE.MeshLambertMaterial({color:hex})}})}
+function makeAfro(root,color){
+ const g=new THREE.Group();
+ mesh(new THREE.SphereGeometry(.5,16,12),color,0,2.55,0,g);
+ for(let i=0;i<30;i++){const a=Math.random()*Math.PI*2,b=Math.random()*Math.PI,r=.55;mesh(new THREE.SphereGeometry(.16+Math.random()*.08,8,6),color,Math.sin(a)*Math.sin(b)*r,2.55+Math.cos(b)*r*.9,Math.cos(a)*Math.sin(b)*r,g)}
+ root.add(g);return g;
+}
+function makeCapCape(root){
+ const capG=new THREE.Group();
+ mesh(new THREE.SphereGeometry(.48,18,10,0,Math.PI*2,0,Math.PI/2),0xd22f2f,0,2.62,0,capG);
+ mesh(new THREE.SphereGeometry(.34,18,6,0,Math.PI*2,0,Math.PI/2.2),0x111111,0,2.62,.28,capG);
+ capG.rotation.x=-.12;root.add(capG);
+ const cape=new THREE.Group();
+ const cm=new THREE.MeshLambertMaterial({color:0xb01e1e,side:2});
+ const cg=new THREE.CylinderGeometry(.55,.95,1.9,12,1,true,0,Math.PI*2);
+ const c=mesh(cg,cm,0,1.15,-.28,cape);c.scale.z=.55;
+ root.add(cape);
+ return{capG,cape};
+}
+function makeWheelchair(root){
+ const wg=new THREE.Group();
+ const dark=new THREE.MeshLambertMaterial({color:0x222222}),metal=new THREE.MeshLambertMaterial({color:0x9aa0aa}),seatM=new THREE.MeshLambertMaterial({color:0x333333});
+ mesh(new THREE.BoxGeometry(.9,.12,.8),seatM,0,.95,0,wg);
+ mesh(new THREE.BoxGeometry(.9,.7,.1),seatM,0,1.35,-.38,wg);
+ for(const s of[-1,1]){
+  const wheel=mesh(new THREE.TorusGeometry(.55,.07,8,24),dark,s*.62,.55,0,wg);wheel.rotation.y=Math.PI/2;
+  mesh(new THREE.TorusGeometry(.5,.03,6,20),metal,s*.68,.55,0,wg).rotation.y=Math.PI/2;
+  mesh(new THREE.CylinderGeometry(.035,.035,.5,8),metal,s*.62,1.25,.5,wg).rotation.x=Math.PI/2;
+  mesh(new THREE.CylinderGeometry(.035,.035,.5,8),metal,s*.62,1.25,-.5,wg).rotation.x=Math.PI/2;
+  for(const zz of[-.35,.35])mesh(new THREE.CylinderGeometry(.035,.035,.5,8),metal,s*.62,1.2,zz,wg);
+  const fw=mesh(new THREE.TorusGeometry(.18,.05,8,16),dark,s*.45,.18,.5,wg);fw.rotation.y=Math.PI/2;
+ }
+ mesh(new THREE.CylinderGeometry(.03,.03,.9,8),metal,0,.95,.5,wg).rotation.z=Math.PI/2;
+ root.add(wg);return wg;
+}
+
+// Adham-Objekte für m (Jäger) und z (Wegrenner)
+const adhamM={root:m.g,afro:null,capCape:null,wheel:null,skinSet:false};
+const adhamZ={root:z.g,afro:null,capCape:null,wheel:null,skinSet:false};
+
+// Für z: bestehende Cap entfernen und durch neue ersetzen
+const oldCap=z.g.children.find(o=>o.type==='Group'&&o.children.some(c=>c.geometry&&c.geometry.type==='SphereGeometry'&&c.position.y>2.4));
+if(oldCap)oldCap.visible=false;
+
 const startRound0=startRound;
 startRound=function(){
  startRound0();
- // Adham: beim Bot-Spiel (nicht online, nicht coop) in Runde 1 der Jäger
- const adhamJager=!online&&!coop&&round===0;
- // Adham: im Bot-Spiel in Runde 3 & 4 der Wegrenner (bereits vorhanden)
- const adhamWegrenner=!coop&&round>=2;
- // Jäger-Figur m (Muhammed) bekommt Adham-Aussehen in Runde 1 beim Bot-Spiel
- if(adhamJager){
-  m.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===0xe0ac7e)o.material=new THREE.MeshLambertMaterial({color:adhamSkin})});
-  if(!online)m.rename('Adham');
- }
- // Wegrenner-Figur z (Zhenwei) bekommt Adham-Aussehen in Runde 3 & 4
- if(adhamWegrenner){
-  z.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===0xe0ac7e)o.material=new THREE.MeshLambertMaterial({color:adhamSkin})});
-  if(!online)z.rename('Adham');
- }
- // Hautfarbe zurücksetzen für normale Figuren
- if(!adhamJager)m.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===adhamSkin)o.material=new THREE.MeshLambertMaterial({color:0xe0ac7e})});
- if(!adhamWegrenner)z.g.traverse(o=>{if(o.isMesh&&o.material.color&&o.material.color.getHex()===adhamSkin)o.material=new THREE.MeshLambertMaterial({color:0xe0ac7e})});
-};
+ const isAdhamJ=!online&&!coop&&round===0; // Runde 1: Adham als Jäger
+ const isAdhamZ=!coop&&round>=2; // Runde 3+4: Adham als Wegrenner
+ const isAdhamRoll=!coop&&!online&&round===3; // Runde 4: Adham im Rollstuhl
 
-// Adham-Cap für den Jäger in Runde 1
-const adhamCapM=new THREE.Group();m.g.add(adhamCapM);
-mesh(new THREE.SphereGeometry(.45,18,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshPhongMaterial({color:0xd22f2f,specular:0}),0,2.42,0,adhamCapM);
-box(.5,.05,.38,0xd22f2f,0,2.46,.54,adhamCapM);
-const startRound1=startRound;
-startRound=function(){startRound1();adhamCapM.visible=!online&&!coop&&round===0};
+ // === Jäger (m) Adham ===
+ if(isAdhamJ){
+  setSkin(m.g,adhamBrown);
+  if(!adhamM.afro){adhamM.afro=makeAfro(m.g,0x0d0d0d)}
+  adhamM.afro.visible=true;
+  if(!adhamM.capCape){adhamM.capCape=makeCapCape(m.g)}
+  adhamM.capCape.capG.visible=true;adhamM.capCape.cape.visible=true;
+  m.g.scale.setScalar(1.3);
+  if(!online)m.rename('Adham');
+  if(role==='m')say('Du bist jetzt Adham');
+  popT=3;
+ } else {
+  if(adhamM.afro)adhamM.afro.visible=false;
+  if(adhamM.capCape){adhamM.capCape.capG.visible=false;adhamM.capCape.cape.visible=false}
+  if(!isAdhamZ&&!isAdhamRoll){setSkin(m.g,0xe0ac7e);m.g.scale.setScalar(horror?1.3:1)}
+ }
+
+ // === Wegrenner (z) Adham ===
+ if(isAdhamZ){
+  setSkin(z.g,adhamBrown);
+  if(!adhamZ.afro){adhamZ.afro=makeAfro(z.g,0x0d0d0d)}
+  adhamZ.afro.visible=true;
+  if(!adhamZ.capCape){adhamZ.capCape=makeCapCape(z.g)}
+  adhamZ.capCape.capG.visible=true;adhamZ.capCape.cape.visible=true;
+  z.g.scale.setScalar(isAdhamRoll?1.25:1.3);
+  if(!adhamZ.wheel){adhamZ.wheel=makeWheelchair(z.g)}
+  adhamZ.wheel.visible=isAdhamRoll;
+  if(isAdhamRoll){
+   // Rollstuhl: Beine hochgeklappt, Arme fest
+   z.legs[0].rotation.x=-1.1;z.legs[1].rotation.x=-1.1;
+   z.legs[0].visible=true;z.legs[1].visible=true;
+   z.g.position.y=.25;
+  } else {
+   z.legs[0].rotation.x=0;z.legs[1].rotation.x=0;z.g.position.y=0;
+  }
+  if(!online)z.rename('Adham');
+  if(role==='z')say(isAdhamRoll?'Adham im Rollstuhl!':'Du bist jetzt Adham');
+  popT=3;
+ } else {
+  if(adhamZ.afro)adhamZ.afro.visible=false;
+  if(adhamZ.capCape){adhamZ.capCape.capG.visible=false;adhamZ.capCape.cape.visible=false}
+  if(adhamZ.wheel)adhamZ.wheel.visible=false;
+  if(!isAdhamJ){setSkin(z.g,0xe0ac7e);z.g.scale.setScalar(1)}
+  z.legs[0].rotation.x=0;z.legs[1].rotation.x=0;z.g.position.y=0;
+ }
+};
 
 buildCity(0,0);dress();
 </script>
 <script>
-// ===== Zusatz: Schlappen + Adham (Wegrenner) =====
+// ===== Zusatz: Schlappen =====
 (()=>{
 const P3=c=>new THREE.MeshPhongMaterial({color:c,specular:0}),sole=P3(0x2f6fd6),strap=P3(0xffd23f);
 gun.clear();
@@ -561,19 +627,6 @@ mW[3].geometry=new THREE.BoxGeometry(.24,.08,.55);mW[3].material=sole;
 const slot=slots[3];slot.querySelector('b').textContent='🩴';slot.childNodes[1].textContent='4 Schlappe ';slot.style.fontSize='11px';
 const attack0=attack;attack=function(){attack0();if(cur===3&&$('pop').textContent==='PLATSCH!')$('pop').textContent='PATSCH!'};
 $('hit').onpointerdown=attack;
-
-const shirts=[];z.g.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x3b6fe0)shirts.push(o)});
-const cap=new THREE.Group();z.g.add(cap);const red=P3(0xd22f2f);
-mesh(new THREE.SphereGeometry(.45,18,8,0,Math.PI*2,0,Math.PI/2),red,0,2.42,0,cap);
-box(.5,.05,.38,red,0,2.46,.54,cap);
-const start0=startRound;startRound=function(){start0();
- const adham=!coop&&round>=2;cap.visible=adham;z.g.scale.setScalar(adham?1.15:1);
- shirts.forEach(o=>o.material.color.setHex(adham?0x2fa86a:0x3b6fe0));
- if(adham){if(!online)z.rename('Adham');if(role==='z')say('Du bist jetzt Adham');popT=3}};
-cap.visible=false;
-
-// Bugfix: Schlappen-Rotation
-d.onBeforeRender=()=>{d.rotation.x+=.35;d.rotation.y+=.2};
 })();
 </script>
 </body>
