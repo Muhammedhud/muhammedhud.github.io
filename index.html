@@ -825,5 +825,69 @@ startRound=function(){
   c.g.scale.setScalar(1);c.g.position.y=0;c.legs.forEach(l=>l.rotation.x=0);wear(c,id);c.rename(SKINS[id].name)}
 };
 </script>
+<style id="ui2">
+#msg{padding:0;background:radial-gradient(circle at 30% 20%,#3b4a86cc,#0d1126f2);z-index:20}
+#box{width:100%;height:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border-radius:0;background:none;display:grid;gap:12px 32px;align-content:safe center;justify-content:center;grid-template-columns:minmax(0,520px);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#box h1{font-size:clamp(34px,6vw,64px);margin:0}#box #text{margin:0;line-height:1.5}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;background:#1d2440e6;padding:16px;border-radius:20px}
+#menu[hidden]{display:none}#menu>*{margin:0!important;min-width:0}#acc,#online,#coop,#go{grid-column:1/-1}
+#box #menu button{margin:0}#go{order:1}#online,#coop{order:2}#foe{order:3;grid-column:1/-1}#acc{order:4}
+@media(min-width:760px){#box:not(:has(#menu[hidden])){grid-template-columns:minmax(0,360px) minmax(0,520px)}#box:not(:has(#menu[hidden]))>h1{grid-area:1/1;align-self:end}#box:not(:has(#menu[hidden]))>#text{grid-area:2/1}#box:not(:has(#menu[hidden]))>#menu{grid-area:1/2/span 3}}
+#hud{justify-content:center;gap:8px;padding-top:8px;pointer-events:none;font-size:clamp(12px,3.4vw,17px);white-space:nowrap}
+#hud span,#coins,#status{background:#141a33cc;border:1px solid #ffffff2a;border-radius:14px}
+#status{padding:8px 12px}#pop{font-size:clamp(24px,6vw,48px)}
+#map{top:calc(56px + env(safe-area-inset-top,0px))!important;width:170px;height:170px;border-radius:18px}
+#fsB{position:fixed;z-index:30;left:max(8px,env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top,0px));padding:6px 10px}
+#throwB{display:none}
+@media(pointer:coarse){
+ #fsB{top:auto;bottom:auto;top:calc(52px + env(safe-area-inset-top,0px))}
+ #coins{left:60px;top:calc(52px + env(safe-area-inset-top,0px))}
+ #map{width:108px;height:108px}
+ #status{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;width:min(200px,30vw);font-size:12px}
+ #powers{top:calc(104px + env(safe-area-inset-top,0px))}#powers button{font-size:12px;padding:6px 8px}
+ #inv{bottom:calc(6px + env(safe-area-inset-bottom,0px));gap:4px}#inv button{width:min(62px,18vw);height:54px}#inv b{font-size:18px}
+ #stick{left:max(16px,env(safe-area-inset-left));bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ #hit,#tp,#sprint,#jumpB,#rollB,#throwB,#torchB{position:fixed;box-sizing:border-box;margin:0;padding:0;text-align:center;border:2px solid #ffffff55;border-radius:50%;font:800 12px system-ui;color:#fff;touch-action:none}
+ #hit,#tp{right:max(16px,env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom,0px));width:84px;height:84px;line-height:80px}
+ #sprint,#jumpB,#rollB,#throwB,#torchB{width:60px;height:60px;line-height:56px}
+ #sprint{right:calc(108px + env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ #jumpB{right:max(16px,env(safe-area-inset-right));bottom:calc(166px + env(safe-area-inset-bottom,0px))}
+ #rollB{right:calc(86px + env(safe-area-inset-right));bottom:calc(166px + env(safe-area-inset-bottom,0px))}
+ #throwB{display:block;right:calc(156px + env(safe-area-inset-right));bottom:calc(166px + env(safe-area-inset-bottom,0px));background:#2f6fd6cc}
+ #torchB{left:max(16px,env(safe-area-inset-left))!important;bottom:calc(204px + env(safe-area-inset-bottom,0px))!important;background:#1d2440cc!important}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ #status{left:8px;transform:none;top:calc(104px + env(safe-area-inset-top,0px));width:150px}
+ #powers{top:calc(180px + env(safe-area-inset-top,0px))}
+}
+</style>
+<script>
+// ===== UI 2.0 + Bugfixes =====
+(()=>{
+const el=(tag,id,text)=>{const e=document.createElement(tag);e.id=id;e.textContent=text;document.body.append(e);return e};
+const touch=matchMedia('(pointer:coarse)').matches;
+if(typeof tb!=='undefined')tb.id='torchB';
+const root=document.documentElement,full=()=>{if(!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen().catch(()=>{})};
+if(root.requestFullscreen)el('button','fsB','⛶').onclick=e=>{e.currentTarget.blur();document.fullscreenElement?document.exitFullscreen():full()};
+if(touch){for(const id of['go','online','coop'])$(id).addEventListener('click',full);
+ $('text').innerHTML='Links Joystick, rechts Knöpfe, zum Umsehen über den Bildschirm wischen.<br><b>Jäger:</b> 3 Treffer = 1 Punkt. <b>Wegrenner:</b> Teleport &amp; Kräfte.'}
+const th=el('div','throwB','Werfen');th.onpointerdown=()=>{if(running&&role==='m'){equip(3);throwSlipper()}};
+(function tick(){requestAnimationFrame(tick);th.style.visibility=running&&role==='m'?'':'hidden'})();
+// Breiteres Sichtfeld im Hochformat
+const fov=()=>{C.fov=innerWidth<innerHeight?86:72;size()};addEventListener('resize',fov);fov();
+// Bug: ein Klick hat mehrfach geschlagen/geworfen
+cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);if(running&&e.pointerType==='mouse')lock()};
+cv.onpointerup=()=>drag=null;
+// Bug: "Ausgeknockt" hat Treffer gelöscht, Lebensbalken blieb nach dem Fangen leer
+hurt=function(d,who){if(who==='me')hp=Math.max(0,hp-d);else ohp=Math.max(0,ohp-d);showHp();if(online&&net){net.hpN=hp;sendGame()}};
+const land0=landHit;landHit=function(...a){const n=total[chaser()];land0(...a);if(total[chaser()]>n)ohp=100};
+const run0=runBot;runBot=function(dt){const n=total[chaser()];run0(dt);if(total[chaser()]>n){hp=100;showHp()}};
+// Bug: Schild, Unsichtbar und Einfrieren kamen online nicht an
+let patched=false;const match0=match;
+match=function(...a){if(!patched){patched=true;const set=F.set;F=Object.assign({},F,{set:(r,v)=>{if(v&&'ro'in v)Object.assign(v,{sh:pw.shield>0?1:0,iv:pw.ghost>0?1:0,fz:freezeN});return set(r,v)}})}return match0(...a)};
+// Bug: Tasten blieben nach der Runde hängen
+const end1=end;end=function(t){end1(t);for(const k in keys)keys[k]=false;jx=jz=0;touchSprint=false};
+})();
+</script>
 </body>
 </html>
